@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}MotorPool | Dashboard{% endblock %}
+
+{% block content %}
+
+<header class="page-header">
+    <h1>Readiness Dashboard</h1>
+    <p>Equipment accountability and maintenance overview</p>
+</header>
+
+<div class="stats-grid">
+
+    <div class="stat-card">
+        <h3>Total Equipment</h3>
+        <div class="stat-value">{{ total_equipment }}</div>
+    </div>
+
+    <div class="stat-card">
+        <h3>Fleet Readiness</h3>
+        <div class="stat-value green">{{ readiness }}%</div>
+    </div>
+
+    <div class="stat-card">
+        <h3>Mission Capable</h3>
+        <div class="stat-value green">{{ fmc }}</div>
+    </div>
+
+    <div class="stat-card">
+        <h3>Non-Mission Capable</h3>
+        <div class="stat-value red">{{ nmc }}</div>
+    </div>
+
+</div>
+
+<section class="panel">
+
+    <h2>Equipment Overview</h2>
+
+    <div class="table-wrapper">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Bumper Number</th>
+                    <th>Vehicle Type</th>
+                    <th>Model</th>
+                    <th>Mileage</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for vehicle in equipment %}
+
+                <tr>
+                    <td>{{ vehicle.bumper_number }}</td>
+                    <td>{{ vehicle.vehicle_type }}</td>
+                    <td>{{ vehicle.model }}</td>
+                    <td>{{ vehicle.mileage }}</td>
+                    <td>{{ vehicle.status }}</td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="5" class="empty-state">
+                        No equipment has been registered.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+        </table>
+
+    </div>
+
+</section>
+
+{% endblock %}

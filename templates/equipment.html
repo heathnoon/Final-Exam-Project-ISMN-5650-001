@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}MotorPool | Equipment{% endblock %}
+
+{% block content %}
+
+<header class="page-header">
+    <h1>Equipment Management</h1>
+    <p>Manage and track registered equipment</p>
+</header>
+
+<section class="panel">
+
+    <div class="panel-header">
+        <h2>Registered Equipment</h2>
+
+        <a href="{{ url_for('add_equipment') }}" class="btn">
+            + Register Equipment
+        </a>
+    </div>
+
+    <input
+        type="search"
+        id="equipmentSearch"
+        class="search-input"
+        placeholder="Search bumper number, model, NSN..."
+    >
+
+    <div class="table-wrapper">
+
+        <table id="equipmentTable">
+
+            <thead>
+                <tr>
+                    <th>Bumper Number</th>
+                    <th>Type</th>
+                    <th>Model</th>
+                    <th>NSN</th>
+                    <th>Mileage</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for vehicle in vehicles %}
+
+                <tr>
+                    <td>{{ vehicle.bumper_number }}</td>
+                    <td>{{ vehicle.vehicle_type }}</td>
+                    <td>{{ vehicle.model }}</td>
+                    <td>{{ vehicle.nsn }}</td>
+                    <td>{{ vehicle.mileage }}</td>
+                    <td>{{ vehicle.operating_hours }}</td>
+
+                    <td>
+                        <span class="status {{ vehicle.status | lower | replace(' ', '-') }}">
+                            {{ vehicle.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('add_equipment', equipment_id=vehicle.id) }}"
+                            class="btn btn-small">
+                             Edit
+                        </a>
+                    </td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="8" class="empty-state">
+                        No equipment has been registered.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</section>
+
+{% endblock %}
