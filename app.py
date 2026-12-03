@@ -4,6 +4,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, abo
 from dotenv import load_dotenv
 from database import init_db, get_db_connection
 from weather import get_weather
+from pmcs import INTERVALS, checklist
 load_dotenv()
 app = Flask(__name__)
 app.config['SECRET_KEY'] = os.environ['SECRET_KEY']
@@ -80,13 +81,32 @@ def bii_save(id):
         write('INSERT INTO bii(equipment_id,item,required,on_hand,condition) VALUES(?,?,?,?,?) ON CONFLICT(equipment_id,item) DO UPDATE SET required=excluded.required,on_hand=excluded.on_hand,condition=excluded.condition',(id,item,required,on_hand,condition)); flash('Inventory saved.','success')
     except ValueError: flash('Invalid inventory values.','error')
     return redirect(url_for('profile',id=id)+'#bii')
-@app.route('/equipment/<int:id>/pmcs',methods=['POST'])
+@app.route('/equipment/<int:id>/pmcs',methods=['GET','POST'])
 def pmcs_save(id):
-    v=vehicle_or_404(id); checks=CHECKS.get(v['model'],['Exterior condition','Visible damage','General condition']); inspector=request.form.get('inspector','').strip(); results={c:request.form.get(f'check_{i}') for i,c in enumerate(checks)}
-    if not inspector or any(x not in ['Pass','Fail','N/A'] for x in results.values()): flash('Complete all inspection fields.','error')
-    else:
-        write('INSERT INTO inspections(equipment_id,inspector,results,notes) VALUES(?,?,?,?)',(id,inspector,json.dumps(results),request.form.get('notes',''))); flash('Inspection recorded. Review failures and update readiness manually.','success')
-    return redirect(url_for('profile',id=id)+'#pmcs')
+    v=vehicle_or_404(id)
+    interval=request.form.get('interval','Before') if request.method=='POST' else request.args.get('interval','Before')
+    if interval not in INTERVALS: abort(400)
+    checks=checklist(v['model'],interval)
+    if request.method=='POST':
+        inspector=request.form.get('inspector','').strip()
+        entries=[]
+        for i,c in enumerate(checks):
+            entries.append(dict(c,result=request.form.get(f'check_{i}',''),note=request.form.get(f'note_{i}','').strip(),fault=request.form.get(f'fault_{i}')=='1'))
+        if not checks or not inspector or any(e['result'] not in ['Pass','Fail','N/A'] or ((e['result']=='Fail' or e['fault']) and not e['note']) for e in entries):
+            flash('Enter inspector, all results, and notes for failures or requested faults.','error')
+        else:
+            db=get_db_connection()
+            try:
+                with db:
+                    inspection_id=db.execute('INSERT INTO inspections(equipment_id,inspector,results,notes) VALUES(?,?,?,?)',(id,inspector,json.dumps({'interval':interval,'model':v['model'],'items':entries}),request.form.get('notes',''))).lastrowid
+                    for e in entries:
+                        if e['fault']:
+                            db.execute('INSERT INTO maintenance(equipment_id,description) VALUES(?,?)',(id,f"PMCS #{inspection_id} | {interval} | {e['name']}: {e['note']}"))
+            finally: db.close()
+            flash('Inspection saved. Selected faults created. Review readiness manually.','success')
+            return redirect(url_for('pmcs_save',id=id,interval=interval))
+    inspections=[dict(r,results=json.loads(r['results'])) for r in rows('SELECT * FROM inspections WHERE equipment_id=? ORDER BY id DESC',(id,))]
+    return render_template('pmcs.html',v=v,interval=interval,intervals=INTERVALS,checks=checks,inspections=inspections)
 @app.route('/equipment/<int:id>/maintenance',methods=['POST'])
 def maintenance_add(id):
     vehicle_or_404(id); description=request.form.get('description','').strip(); due=request.form.get('due_date','')

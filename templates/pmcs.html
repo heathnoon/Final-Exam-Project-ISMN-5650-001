@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<header><div><h1>Preventive Maintenance Checks & Services</h1><p>{{ v.bumper_number }} · {{ v.model }} · {{ v.mileage }} miles</p></div><a class="btn secondary" href="{{ url_for('profile',id=v.id) }}">Vehicle profile</a></header>
+<p class="alert">Educational sample worksheet. Item numbers, intervals and criteria are illustrative, not verified Army TM procedures. Do not use for operational maintenance or readiness certification.</p>
+{% if checks %}
+<section><h2>Inspection interval</h2><div class="pmcs-tabs">{% for p in intervals %}<a class="btn {{ 'secondary' if p != interval else '' }}" href="{{ url_for('pmcs_save',id=v.id,interval=p) }}">{{ p }}</a>{% endfor %}</div><p class="muted">Save the current inspection before switching intervals.</p></section>
+<form method="post" id="pmcs-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="interval" value="{{ interval }}">
+<section><label>Inspector name<input name="inspector" value="{{ request.form.get('inspector','') }}" required></label><div class="stats"><article>Completed<strong id="pmcs-count">0 / {{ checks|length }}</strong></article><article>Failed<strong id="pmcs-failed">0</strong></article></div><progress id="pmcs-progress" max="{{ checks|length }}" value="0"></progress></section>
+{% for c in checks %}{% set n=loop.index0 %}
+<section class="pmcs-item"><p class="muted">SAMPLE ITEM {{ loop.index }} · {{ interval|upper }}</p><h2>{{ c.name }}</h2><p><strong>Location:</strong> {{ c.location }}</p><div class="pmcs-detail"><div><h3>Inspection procedure</h3><p>{{ c.procedure }}</p></div><div class="pmcs-criteria"><h3>Example deficiency criteria</h3><p>{{ c.criteria }}</p></div></div>
+<fieldset><legend>Inspection result</legend><div class="pmcs-options">{% for result in ['Pass','Fail','N/A'] %}<label><input type="radio" name="check_{{ n }}" value="{{ result }}" {{ 'checked' if request.form.get('check_'~n)==result else '' }} required>{{ result }}</label>{% endfor %}</div></fieldset>
+<label>Inspector notes / deficiencies<textarea name="note_{{ n }}" rows="3" placeholder="Describe location, condition or observations...">{{ request.form.get('note_'~n,'') }}</textarea></label><label class="pmcs-fault"><input type="checkbox" name="fault_{{ n }}" value="1" {{ 'checked' if request.form.get('fault_'~n) else '' }}> Create maintenance fault from this note</label><small class="muted">Notes required for Fail or when creating a fault.</small></section>{% endfor %}
+<section><label>Overall inspection notes<textarea name="notes">{{ request.form.get('notes','') }}</textarea></label><button>Save {{ interval }} inspection</button></section></form>
+{% else %}<section>Detailed sample checklists are available only for M1151 and M1078.</section>{% endif %}
+<section><h2>Inspection history</h2>{% for i in inspections %}<article><strong>{{ i.created_at }} · {{ i.inspector }}</strong>{% if 'items' in i.results %}<p>{{ i.results.model }} · {{ i.results.interval }}</p>{% for e in i.results['items'] %}<p><strong>{{ e.name }} — {{ e.result }}</strong><br>{{ e.note or 'No notes' }}{% if e.fault %}<br><small>Maintenance fault created</small>{% endif %}</p>{% endfor %}{% else %}<ul>{% for k,val in i.results.items() %}<li>{{ k }}: {{ val }}</li>{% endfor %}</ul>{% endif %}<p>{{ i.notes or '' }}</p></article>{% else %}<p>No inspections recorded.</p>{% endfor %}</section>
+<script src="{{ url_for('static',filename='js/pmcs.js') }}" defer></script>
+{% endblock %}
